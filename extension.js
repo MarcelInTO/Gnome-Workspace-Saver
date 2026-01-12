@@ -15,6 +15,8 @@ export default class WorkspaceSaverExtension {
         this._monitorChangeTimer = null;
         this._displayChangedId = null;
         this._saveFile = null;
+        this._monitorTransition = false;
+        this._expectedMonitorCount = 0;
     }
 
     enable() {
@@ -39,20 +41,23 @@ export default class WorkspaceSaverExtension {
         restoreItem.connect('activate', () => this._restoreWindowState());
         this._indicator.menu.addMenuItem(restoreItem);
 
-        this._indicator.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
-
-        const autoSaveItem = new PopupMenu.PopupSwitchMenuItem('Auto-save (30s)', false);
-        autoSaveItem.connect('toggled', (item, state) => this._toggleAutoSave(state));
-        this._indicator.menu.addMenuItem(autoSaveItem);
-
         Main.panel.addToStatusArea('workspace-saver', this._indicator);
 
         this._addKeybindings();
 
+        // Initialize expected monitor count and start auto-save
+        this._expectedMonitorCount = global.display.get_n_monitors();
+        this._startAutoSave();
+
         this._displayChangedId = Main.layoutManager.connect('monitors-changed', () => {
             try {
+                const currentCount = global.display.get_n_monitors();
+
+                // Mark that we're in a monitor transition - don't auto-save
+                this._monitorTransition = true;
+
                 // Ignore if no monitors (KVM switching away)
-                if (global.display.get_n_monitors() === 0) {
+                if (currentCount === 0) {
                     return;
                 }
 
@@ -63,16 +68,21 @@ export default class WorkspaceSaverExtension {
                 this._monitorChangeTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 2000, () => {
                     this._monitorChangeTimer = null;
                     try {
-                        if (global.display.get_n_monitors() > 0) {
-                            this._restoreWindowState();
+                        const numMonitors = global.display.get_n_monitors();
+                        if (numMonitors > 0) {
+                            this._restoreWindowState(true);
+                            this._expectedMonitorCount = numMonitors;
                         }
+                        this._monitorTransition = false;
                     } catch (e) {
                         console.error(`[WorkspaceSaver] Error in auto-restore: ${e.message}`);
+                        this._monitorTransition = false;
                     }
                     return GLib.SOURCE_REMOVE;
                 });
             } catch (e) {
                 console.error(`[WorkspaceSaver] Error in monitors-changed: ${e.message}`);
+                this._monitorTransition = false;
             }
         });
     }
@@ -177,18 +187,24 @@ export default class WorkspaceSaverExtension {
         return this._settings;
     }
 
-    _toggleAutoSave(enabled) {
+    _startAutoSave() {
         if (this._autoSaveTimer) {
             GLib.source_remove(this._autoSaveTimer);
             this._autoSaveTimer = null;
         }
 
-        if (enabled) {
-            this._autoSaveTimer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 30, () => {
-                this._saveWindowState();
-                return GLib.SOURCE_CONTINUE;
-            });
-        }
+        // Auto-save every 10 seconds, but only when monitors are stable
+        this._autoSaveTimer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 10, () => {
+            try {
+                const currentCount = global.display.get_n_monitors();
+                if (!this._monitorTransition && currentCount === this._expectedMonitorCount && currentCount > 0) {
+                    this._saveWindowState(true);
+                }
+            } catch (e) {
+                console.error(`[WorkspaceSaver] Error in auto-save: ${e.message}`);
+            }
+            return GLib.SOURCE_CONTINUE;
+        });
     }
 
     _getWindowIdentifier(window) {
@@ -203,7 +219,7 @@ export default class WorkspaceSaverExtension {
         };
     }
 
-    _saveWindowState() {
+    _saveWindowState(silent = false) {
         const windowData = [];
         const windows = global.get_window_actors();
 
@@ -241,14 +257,18 @@ export default class WorkspaceSaverExtension {
         const json = JSON.stringify(windowData, null, 2);
         try {
             GLib.file_set_contents(this._saveFile, json);
-            Main.notify('Workspace Saver', `Saved ${windowData.length} window positions`);
+            if (!silent) {
+                Main.notify('Workspace Saver', `Saved ${windowData.length} window positions`);
+            }
         } catch (e) {
             console.error(`[WorkspaceSaver] Error saving: ${e.message}`);
-            Main.notify('Workspace Saver', `Error saving: ${e.message}`);
+            if (!silent) {
+                Main.notify('Workspace Saver', `Error saving: ${e.message}`);
+            }
         }
     }
 
-    _restoreWindowState() {
+    _restoreWindowState(silent = false) {
         let savedData;
         try {
             const [ok, contents] = GLib.file_get_contents(this._saveFile);
@@ -258,7 +278,9 @@ export default class WorkspaceSaverExtension {
             const decoder = new TextDecoder('utf-8');
             savedData = JSON.parse(decoder.decode(contents));
         } catch (e) {
-            Main.notify('Workspace Saver', 'No saved layout found');
+            if (!silent) {
+                Main.notify('Workspace Saver', 'No saved layout found');
+            }
             return;
         }
 
@@ -335,7 +357,9 @@ export default class WorkspaceSaverExtension {
             }
         }
 
-        Main.notify('Workspace Saver', `Restored ${restoredCount} window positions`);
+        if (!silent) {
+            Main.notify('Workspace Saver', `Restored ${restoredCount} window positions`);
+        }
     }
 
     _findMatchingWindow(savedData, identifier) {
