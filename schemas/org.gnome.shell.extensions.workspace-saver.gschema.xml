@@ -14,23 +14,5 @@
       <description>Keyboard shortcut to restore saved window positions and workspaces</description>
     </key>
 
-    <key name="auto-save-enabled" type="b">
-      <default>false</default>
-      <summary>Enable auto-save</summary>
-      <description>Automatically save window layout periodically</description>
-    </key>
-
-    <key name="auto-save-interval" type="i">
-      <default>30</default>
-      <summary>Auto-save interval</summary>
-      <description>Interval in seconds between automatic saves</description>
-    </key>
-
-    <key name="auto-restore-on-monitor-change" type="b">
-      <default>true</default>
-      <summary>Auto-restore on monitor change</summary>
-      <description>Automatically restore window layout when monitors change</description>
-    </key>
-
   </schema>
 </schemalist>

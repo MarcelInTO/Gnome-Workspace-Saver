@@ -1,14 +1,15 @@
 import GLib from 'gi://GLib';
-import Gio from 'gi://Gio';
 import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import St from 'gi://St';
+import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
-export default class WorkspaceSaverExtension {
-    constructor() {
+export default class WorkspaceSaverExtension extends Extension {
+    constructor(metadata) {
+        super(metadata);
         this._indicator = null;
         this._settings = null;
         this._autoSaveTimer = null;
@@ -159,30 +160,7 @@ export default class WorkspaceSaverExtension {
 
     _getSettings() {
         if (!this._settings) {
-            const schemaDir = Gio.File.new_for_path(
-                GLib.build_filenamev([
-                    GLib.get_home_dir(),
-                    '.local/share/gnome-shell/extensions/workspace-saver@msamek.gmail.com/schemas'
-                ])
-            );
-
-            let schemaSource;
-            if (schemaDir.query_exists(null)) {
-                schemaSource = Gio.SettingsSchemaSource.new_from_directory(
-                    schemaDir.get_path(),
-                    Gio.SettingsSchemaSource.get_default(),
-                    false
-                );
-            } else {
-                schemaSource = Gio.SettingsSchemaSource.get_default();
-            }
-
-            const schema = schemaSource.lookup('org.gnome.shell.extensions.workspace-saver', true);
-            if (!schema) {
-                console.error('[WorkspaceSaver] Schema not found, keybindings will not work');
-                return new Gio.Settings({ schema_id: 'org.gnome.shell.extensions.workspace-saver' });
-            }
-            this._settings = new Gio.Settings({ settings_schema: schema });
+            this._settings = this.getSettings();
         }
         return this._settings;
     }
