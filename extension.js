@@ -211,8 +211,10 @@ export default class WorkspaceSaverExtension {
         const wmClass = window.get_wm_class() || '';
         const wmClassInstance = window.get_wm_class_instance() || '';
         const title = window.get_title() || '';
+        const stableSeq = window.get_stable_sequence();
 
         return {
+            stableSeq: stableSeq,
             wmClass: wmClass,
             wmClassInstance: wmClassInstance,
             titlePattern: title.substring(0, 50),
@@ -363,7 +365,16 @@ export default class WorkspaceSaverExtension {
     }
 
     _findMatchingWindow(savedData, identifier) {
-        // First pass: exact match on wmClass + wmClassInstance
+        // First pass: match by stable sequence (same window, same session)
+        for (let i = 0; i < savedData.length; i++) {
+            const saved = savedData[i];
+            if (saved.identifier.stableSeq === identifier.stableSeq) {
+                savedData.splice(i, 1);
+                return saved;
+            }
+        }
+
+        // Second pass: exact match on wmClass + wmClassInstance (for new windows)
         for (let i = 0; i < savedData.length; i++) {
             const saved = savedData[i];
             if (saved.identifier.wmClass === identifier.wmClass &&
@@ -373,7 +384,7 @@ export default class WorkspaceSaverExtension {
             }
         }
 
-        // Second pass: match on wmClass only
+        // Third pass: match on wmClass only
         for (let i = 0; i < savedData.length; i++) {
             const saved = savedData[i];
             if (saved.identifier.wmClass === identifier.wmClass) {
