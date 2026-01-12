@@ -1,0 +1,14 @@
+stages:
+  - build
+
+build:
+  stage: build
+  image: ubuntu:24.04
+  before_script:
+    - apt-get update && apt-get install -y libglib2.0-bin make zip
+  script:
+    - make zip
+  artifacts:
+    paths:
+      - dist/*.zip
+    expire_in: 1 week

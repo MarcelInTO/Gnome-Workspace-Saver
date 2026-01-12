@@ -1,0 +1,8 @@
+{
+    "name": "Workspace Saver",
+    "description": "Saves and restores window positions and workspace assignments. Useful for KVM setups.",
+    "uuid": "workspace-saver@msamek.gmail.com",
+    "version": 1,
+    "shell-version": ["45", "46", "47"],
+    "settings-schema": "org.gnome.shell.extensions.workspace-saver"
+}

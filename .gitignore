@@ -1,0 +1,5 @@
+# Build output
+dist/
+
+# Compiled GSettings schemas
+schemas/gschemas.compiled
