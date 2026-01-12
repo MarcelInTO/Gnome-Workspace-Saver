@@ -34,6 +34,7 @@ Source files live at the project root. The Makefile builds a distribution in GNO
   - Panel indicator with popup menu
   - Keyboard shortcuts via GSettings
   - Monitor change detection for auto-restore
+  - Automatic background saving every 10 seconds (pauses during monitor transitions)
   - State saved to `$XDG_DATA_HOME/workspace-saver-state.json` (typically `~/.local/share/`)
 
 - **schemas/*.gschema.xml**: GSettings schema for keybindings and preferences (compiled during build)
@@ -49,7 +50,7 @@ Source files live at the project root. The Makefile builds a distribution in GNO
 
 ## Window Matching
 
-Windows are matched by WM_CLASS property across sessions. Multiple windows of the same app may get swapped during restore.
+Windows are matched by stable sequence number first (for same-session KVM switching), then by WM_CLASS + wmClassInstance, then by WM_CLASS only. This allows precise matching during KVM switches while still supporting session restarts.
 
 ## Logs
 
